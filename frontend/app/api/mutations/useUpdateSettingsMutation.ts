@@ -35,10 +35,13 @@ export interface UpdateSettingsRequest {
   watsonx_endpoint?: string;
   watsonx_project_id?: string;
   ollama_endpoint?: string;
+  litellm_api_key?: string;
+  litellm_endpoint?: string;
   remove_ollama_config?: boolean;
   remove_openai_config?: boolean;
   remove_anthropic_config?: boolean;
   remove_watsonx_config?: boolean;
+  remove_litellm_config?: boolean;
   // Bypass the "this provider's embedding models are still in use" guard.
   force_remove?: boolean;
 }

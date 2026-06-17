@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useGetSettingsQuery } from "@/app/api/queries/useGetSettingsQuery";
 import AnthropicLogo from "@/components/icons/anthropic-logo";
 import IBMLogo from "@/components/icons/ibm-logo";
+import LiteLLMLogo from "@/components/icons/litellm-logo";
 import OllamaLogo from "@/components/icons/ollama-logo";
 import OpenAILogo from "@/components/icons/openai-logo";
 import { useProviderHealth } from "@/components/provider-health-banner";
@@ -16,6 +17,7 @@ import {
   type ModelProvider,
 } from "../_helpers/model-helpers";
 import AnthropicSettingsDialog from "./anthropic-settings-dialog";
+import LiteLLMSettingsDialog from "./litellm-settings-dialog";
 import ModelProviderCard from "./model-provider-card";
 import OllamaSettingsDialog from "./ollama-settings-dialog";
 import OpenAISettingsDialog from "./openai-settings-dialog";
@@ -92,6 +94,12 @@ export const ModelProviders = () => {
       logoColor: "text-white",
       logoBgColor: "bg-[#1063FE]",
     },
+    litellm: {
+      name: "LiteLLM",
+      logo: LiteLLMLogo,
+      logoColor: "text-white",
+      logoBgColor: "bg-[#22C55E]",
+    },
   };
 
   const currentLlmProvider =
@@ -134,6 +142,10 @@ export const ModelProviders = () => {
       />
       <WatsonxSettingsDialog
         open={dialogOpen === "watsonx"}
+        setOpen={handleCloseDialog}
+      />
+      <LiteLLMSettingsDialog
+        open={dialogOpen === "litellm"}
         setOpen={handleCloseDialog}
       />
     </>

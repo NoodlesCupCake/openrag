@@ -113,6 +113,23 @@ export function AgentSettingsSection() {
       models: watsonxModels?.language_models || [],
       configured: settings.providers?.watsonx?.configured === true,
     },
+    {
+      group: "LiteLLM",
+      provider: "litellm",
+      icon: getModelLogo("", "litellm"),
+      // LiteLLM model names are free-text; seed the list with the active model
+      // so it displays, and let the user type others via the custom option.
+      models:
+        settings.agent?.llm_provider === "litellm" && settings.agent?.llm_model
+          ? [
+              {
+                value: settings.agent.llm_model,
+                label: settings.agent.llm_model,
+              },
+            ]
+          : [],
+      configured: settings.providers?.litellm?.configured === true,
+    },
   ]
     .filter((p) => p.configured)
     .map((p) => ({
@@ -271,6 +288,9 @@ export function AgentSettingsSection() {
             >
               <ModelSelector
                 groupedOptions={groupedLlmModels}
+                custom={settings.providers?.litellm?.configured === true}
+                customProvider="litellm"
+                searchPlaceholder="Search or type a LiteLLM model..."
                 noOptionsPlaceholder={
                   isLoadingAnyLlmModels
                     ? "Loading models..."

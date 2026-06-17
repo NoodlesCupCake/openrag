@@ -104,6 +104,24 @@ export function IngestSettingsSection() {
       models: watsonxModels?.embedding_models || [],
       configured: settings.providers?.watsonx?.configured === true,
     },
+    {
+      group: "LiteLLM",
+      provider: "litellm",
+      icon: getModelLogo("", "litellm"),
+      // LiteLLM embedding model names are free-text; seed the list with the
+      // active model so it displays, and allow typing others via custom.
+      models:
+        settings.knowledge?.embedding_provider === "litellm" &&
+        settings.knowledge?.embedding_model
+          ? [
+              {
+                value: settings.knowledge.embedding_model,
+                label: settings.knowledge.embedding_model,
+              },
+            ]
+          : [],
+      configured: settings.providers?.litellm?.configured === true,
+    },
   ]
     .filter((p) => p.configured)
     .map((p) => ({
@@ -323,6 +341,9 @@ export function IngestSettingsSection() {
             >
               <ModelSelector
                 groupedOptions={groupedEmbeddingModels}
+                custom={settings.providers?.litellm?.configured === true}
+                customProvider="litellm"
+                searchPlaceholder="Search or type a LiteLLM model..."
                 noOptionsPlaceholder={
                   isLoadingAnyEmbeddingModels
                     ? "Loading models..."

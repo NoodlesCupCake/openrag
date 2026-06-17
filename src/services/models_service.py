@@ -14,7 +14,7 @@ from utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-KNOWN_PREFIXES = ["openai", "ollama", "watsonx", "anthropic"]
+KNOWN_PREFIXES = ["openai", "ollama", "watsonx", "anthropic", "litellm_proxy"]
 
 
 class UnknownEmbeddingProvider(Exception):
@@ -108,6 +108,19 @@ class ModelsService:
                     except Exception as e:
                         logger.debug(f"Could not fetch WatsonX models for registry: {str(e)}")
 
+                # LiteLLM proxy models are free-text (no list endpoint), so register
+                # the currently-configured LiteLLM model names directly. This lets
+                # get_litellm_model_name resolve them to the litellm_proxy/ prefix
+                # even when callers don't pass an explicit provider (e.g. embeddings).
+                if config.providers.litellm.configured:
+                    if (
+                        config.knowledge.embedding_provider == "litellm"
+                        and config.knowledge.embedding_model
+                    ):
+                        new_registry[config.knowledge.embedding_model] = "litellm"
+                    if config.agent.llm_provider == "litellm" and config.agent.llm_model:
+                        new_registry[config.agent.llm_model] = "litellm"
+
                 ModelsService._model_provider_registry = new_registry
                 logger.info(f"Model registry updated: {len(ModelsService._model_provider_registry)} models registered")
                 
@@ -157,6 +170,10 @@ class ModelsService:
                 model_name=model_name,
             )
             return model_name  # OpenAI-compatible models work without a prefix
+
+        # LiteLLM proxy uses the dedicated litellm_proxy/ routing prefix
+        if provider_lower == "litellm":
+            return f"litellm_proxy/{model_name}"
 
         return f"{provider_lower}/{model_name}" if provider_lower != "openai" else model_name
 

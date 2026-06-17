@@ -41,6 +41,9 @@ export interface ModelSelectorProps extends ButtonProps {
   searchPlaceholder?: string;
   noOptionsPlaceholder?: string;
   custom?: boolean;
+  // Provider attributed to a typed custom value (e.g. "litellm"). Passed as the
+  // second arg of onValueChange so callers can route the free-text model.
+  customProvider?: string;
   onValueChange: (value: string, provider?: string) => void;
   hasError?: boolean;
   defaultOpen?: boolean;
@@ -56,6 +59,7 @@ export function ModelSelector({
   searchPlaceholder = "Search model...",
   noOptionsPlaceholder = "No models available",
   custom = false,
+  customProvider,
   hasError = false,
   defaultOpen = false,
   className,
@@ -101,7 +105,7 @@ export function ModelSelector({
         <Button
           variant={variant}
           role="combobox"
-          disabled={disabled || allOptions.length === 0}
+          disabled={disabled || (allOptions.length === 0 && !custom)}
           aria-expanded={open}
           className={cn(
             "w-full gap-2 justify-between font-normal text-sm",
@@ -148,34 +152,67 @@ export function ModelSelector({
           >
             <CommandEmpty>{noOptionsPlaceholder}</CommandEmpty>
             {groupedOptions ? (
-              groupedOptions.map((group) => (
-                <CommandGroup
-                  key={group.group}
-                  heading={
-                    <div className="flex items-center gap-2">
-                      {group.icon && (
-                        <div className="w-4 h-4">{group.icon}</div>
-                      )}
-                      <span>{group.group}</span>
-                    </div>
-                  }
-                >
-                  {group.options.length === 0 ? (
-                    <CommandItem
-                      disabled
-                      className="text-muted-foreground ml-6"
-                    >
-                      No models available
-                    </CommandItem>
-                  ) : (
-                    group.options.map((option) => (
+              <>
+                {groupedOptions.map((group) => (
+                  <CommandGroup
+                    key={group.group}
+                    heading={
+                      <div className="flex items-center gap-2">
+                        {group.icon && (
+                          <div className="w-4 h-4">{group.icon}</div>
+                        )}
+                        <span>{group.group}</span>
+                      </div>
+                    }
+                  >
+                    {group.options.length === 0 ? (
                       <CommandItem
-                        key={option.value}
-                        value={option.value}
-                        data-testid={`model-option-${option.value}`}
+                        disabled
+                        className="text-muted-foreground ml-6"
+                      >
+                        No models available
+                      </CommandItem>
+                    ) : (
+                      group.options.map((option) => (
+                        <CommandItem
+                          key={option.value}
+                          value={option.value}
+                          data-testid={`model-option-${option.value}`}
+                          onSelect={(currentValue) => {
+                            if (currentValue !== value) {
+                              onValueChange(currentValue, option.provider);
+                            }
+                            setOpen(false);
+                          }}
+                        >
+                          <CheckIcon
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              value === option.value
+                                ? "opacity-100"
+                                : "opacity-0",
+                            )}
+                          />
+                          <div className="flex items-center gap-2">
+                            {option.label}
+                          </div>
+                        </CommandItem>
+                      ))
+                    )}
+                  </CommandGroup>
+                ))}
+                {custom &&
+                  searchValue &&
+                  !allOptions.find(
+                    (option) => option.value === searchValue,
+                  ) && (
+                    <CommandGroup>
+                      <CommandItem
+                        value={searchValue}
+                        data-testid={`model-custom-option-${searchValue}`}
                         onSelect={(currentValue) => {
                           if (currentValue !== value) {
-                            onValueChange(currentValue, option.provider);
+                            onValueChange(currentValue, customProvider);
                           }
                           setOpen(false);
                         }}
@@ -183,19 +220,21 @@ export function ModelSelector({
                         <CheckIcon
                           className={cn(
                             "mr-2 h-4 w-4",
-                            value === option.value
+                            value === searchValue
                               ? "opacity-100"
                               : "opacity-0",
                           )}
                         />
                         <div className="flex items-center gap-2">
-                          {option.label}
+                          {searchValue}
+                          <span className="text-xs text-foreground p-1 rounded-md bg-muted">
+                            Custom
+                          </span>
                         </div>
                       </CommandItem>
-                    ))
+                    </CommandGroup>
                   )}
-                </CommandGroup>
-              ))
+              </>
             ) : (
               <CommandGroup>
                 {allOptions.map((option) => (

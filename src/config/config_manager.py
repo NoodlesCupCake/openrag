@@ -121,6 +121,20 @@ class OllamaConfig:
 
 
 @dataclass
+class LiteLLMConfig:
+    """LiteLLM proxy provider configuration.
+
+    Connects to a self-hosted LiteLLM proxy (an OpenAI-compatible gateway).
+    ``endpoint`` is the proxy base URL; LiteLLM routes via the
+    ``litellm_proxy/<model>`` prefix using LITELLM_PROXY_API_BASE/API_KEY.
+    """
+
+    api_key: str = ""
+    endpoint: str = ""
+    configured: bool = False
+
+
+@dataclass
 class ProvidersConfig:
     """All provider configurations."""
 
@@ -128,10 +142,14 @@ class ProvidersConfig:
     anthropic: AnthropicConfig
     watsonx: WatsonXConfig
     ollama: OllamaConfig
+    litellm: LiteLLMConfig
 
     def any_configured(self) -> bool:
         """Return True if at least one provider is marked as configured."""
-        return any(p.configured for p in (self.openai, self.anthropic, self.watsonx, self.ollama))
+        return any(
+            p.configured
+            for p in (self.openai, self.anthropic, self.watsonx, self.ollama, self.litellm)
+        )
 
     def get_provider_config(self, provider: str):
         """Get configuration for a specific provider."""
@@ -144,6 +162,8 @@ class ProvidersConfig:
             return self.watsonx
         elif provider_lower == "ollama":
             return self.ollama
+        elif provider_lower == "litellm":
+            return self.litellm
         else:
             raise ValueError(f"Unknown provider: {provider}")
 
@@ -217,6 +237,7 @@ class OpenRAGConfig:
                 anthropic=AnthropicConfig(**_decrypt_provider(providers_data.get("anthropic", {}))),
                 watsonx=WatsonXConfig(**_decrypt_provider(providers_data.get("watsonx", {}))),
                 ollama=OllamaConfig(**_decrypt_provider(providers_data.get("ollama", {}))),
+                litellm=LiteLLMConfig(**_decrypt_provider(providers_data.get("litellm", {}))),
             ),
             knowledge=KnowledgeConfig(**data.get("knowledge", {})),
             agent=AgentConfig(**data.get("agent", {})),
@@ -281,6 +302,7 @@ class ConfigManager:
                 "anthropic": {},
                 "watsonx": {},
                 "ollama": {},
+                "litellm": {},
             },
             "knowledge": {},
             "agent": {},
@@ -302,7 +324,7 @@ class ConfigManager:
 
                 # Merge file config
                 if "providers" in file_config:
-                    for provider in ["openai", "anthropic", "watsonx", "ollama"]:
+                    for provider in ["openai", "anthropic", "watsonx", "ollama", "litellm"]:
                         if provider in file_config["providers"]:
                             provider_data = file_config["providers"][provider]
                             # Check if api_key is unencrypted and we have a key
@@ -371,6 +393,14 @@ class ConfigManager:
         # Ollama provider settings
         if os.getenv("OLLAMA_ENDPOINT"):
             config_data["providers"]["ollama"]["endpoint"] = os.getenv("OLLAMA_ENDPOINT")
+
+        # LiteLLM proxy provider settings
+        if os.getenv("LITELLM_API_KEY"):
+            config_data["providers"]["litellm"]["api_key"] = os.getenv("LITELLM_API_KEY")
+            config_data["providers"]["litellm"]["configured"] = True
+        if os.getenv("LITELLM_API_BASE"):
+            config_data["providers"]["litellm"]["endpoint"] = os.getenv("LITELLM_API_BASE")
+            config_data["providers"]["litellm"]["configured"] = True
 
         # Knowledge settings
         if os.getenv("EMBEDDING_MODEL"):
