@@ -1,3 +1,4 @@
+import os
 import httpx
 import asyncio
 from typing import Dict, List, Optional
@@ -15,6 +16,20 @@ from utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 KNOWN_PREFIXES = ["openai", "ollama", "watsonx", "anthropic", "litellm_proxy"]
+
+
+def openai_api_base() -> str:
+    """OpenAI-compatible API base (no trailing slash).
+
+    Respects OPENAI_API_BASE / OPENAI_BASE_URL so an OpenAI-compatible gateway
+    (e.g. a LiteLLM proxy) can be used in place of api.openai.com. Append the
+    OpenAI route (``/models``, ``/chat/completions``, ``/embeddings``) to this.
+    """
+    return (
+        os.getenv("OPENAI_API_BASE")
+        or os.getenv("OPENAI_BASE_URL")
+        or "https://api.openai.com/v1"
+    ).rstrip("/")
 
 
 class UnknownEmbeddingProvider(Exception):
@@ -189,7 +204,7 @@ class ModelsService:
                 # Lightweight validation: just check if API key is valid
                 # This doesn't consume credits, only validates the key
                 response = await client.get(
-                    "https://api.openai.com/v1/models", headers=headers, timeout=10.0
+                    f"{openai_api_base()}/models", headers=headers, timeout=10.0
                 )
 
             if response.status_code == 200:

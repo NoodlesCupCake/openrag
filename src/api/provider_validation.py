@@ -2,6 +2,7 @@
 
 import json
 import httpx
+from services.models_service import openai_api_base
 from utils.container_utils import transform_localhost_url
 from utils.logging_config import get_logger
 
@@ -255,7 +256,7 @@ async def _test_openai_lightweight_health(api_key: str) -> None:
         async with httpx.AsyncClient() as client:
             # Use /v1/models endpoint which validates the key without consuming credits
             response = await client.get(
-                "https://api.openai.com/v1/models",
+                f"{openai_api_base()}/models",
                 headers=headers,
                 timeout=10.0,  # Short timeout for lightweight check
             )
@@ -314,7 +315,7 @@ async def _test_openai_completion_with_tools(api_key: str, llm_model: str) -> No
             # Try with max_tokens first
             payload = {**base_payload, "max_tokens": 50}
             response = await client.post(
-                "https://api.openai.com/v1/chat/completions",
+                f"{openai_api_base()}/chat/completions",
                 headers=headers,
                 json=payload,
                 timeout=30.0,
@@ -325,7 +326,7 @@ async def _test_openai_completion_with_tools(api_key: str, llm_model: str) -> No
                 logger.warning("[API] max_tokens parameter failed, trying max_completion_tokens instead")
                 payload = {**base_payload, "max_completion_tokens": 50}
                 response = await client.post(
-                    "https://api.openai.com/v1/chat/completions",
+                    f"{openai_api_base()}/chat/completions",
                     headers=headers,
                     json=payload,
                     timeout=30.0,
@@ -361,7 +362,7 @@ async def _test_openai_embedding(api_key: str, embedding_model: str) -> None:
 
         async with httpx.AsyncClient() as client:
             response = await client.post(
-                "https://api.openai.com/v1/embeddings",
+                f"{openai_api_base()}/embeddings",
                 headers=headers,
                 json=payload,
                 timeout=30.0,
