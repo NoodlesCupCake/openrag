@@ -189,6 +189,8 @@ async def test_lightweight_health(
         await _test_ollama_lightweight_health(endpoint)
     elif provider == "anthropic":
         await _test_anthropic_lightweight_health(api_key)
+    elif provider == "litellm":
+        await _test_litellm_lightweight_health(api_key, endpoint)
     else:
         raise ValueError(f"Unknown provider: {provider}")
 
@@ -210,6 +212,8 @@ async def test_completion_with_tools(
         await _test_ollama_completion_with_tools(llm_model, endpoint)
     elif provider == "anthropic":
         await _test_anthropic_completion_with_tools(api_key, llm_model)
+    elif provider == "litellm":
+        await _test_litellm_completion_with_tools(api_key, llm_model, endpoint)
     else:
         raise ValueError(f"Unknown provider: {provider}")
 
@@ -229,6 +233,8 @@ async def test_embedding(
         await _test_watsonx_embedding(api_key, embedding_model, endpoint, project_id)
     elif provider == "ollama":
         await _test_ollama_embedding(embedding_model, endpoint)
+    elif provider == "litellm":
+        await _test_litellm_embedding(api_key, embedding_model, endpoint)
     else:
         raise ValueError(f"Unknown provider: {provider}")
 
@@ -805,4 +811,159 @@ async def _test_anthropic_completion_with_tools(api_key: str, llm_model: str) ->
         raise Exception("Request timed out")
     except Exception as e:
         logger.error(f"Anthropic completion test failed: {str(e)}")
+        raise
+
+
+# LiteLLM proxy validation functions
+#
+# A LiteLLM proxy is an OpenAI-compatible gateway reachable at a base URL
+# (e.g. https://gpt.mfec.co.th/litellm). We validate it with the same
+# OpenAI-style HTTP calls, but against the configured endpoint instead of
+# api.openai.com.
+
+
+def _litellm_url(endpoint: str, path: str) -> str:
+    """Build an OpenAI-compatible URL for the LiteLLM proxy.
+
+    Normalizes the configured base URL so we don't emit a double ``/v1`` when
+    the user already included it (e.g. ``.../litellm`` vs ``.../litellm/v1``).
+    """
+    base = transform_localhost_url(endpoint or "").rstrip("/")
+    if base.endswith("/v1"):
+        base = base[: -len("/v1")]
+    return f"{base}/v1/{path.lstrip('/')}"
+
+
+async def _test_litellm_lightweight_health(api_key: str, endpoint: str) -> None:
+    """Validate the LiteLLM proxy is reachable and the key is accepted.
+
+    Uses the OpenAI-compatible ``/v1/models`` endpoint (no credits consumed).
+    """
+    if not endpoint:
+        raise Exception("LiteLLM base URL is required")
+    try:
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                _litellm_url(endpoint, "models"),
+                headers=headers,
+                timeout=10.0,
+            )
+
+            if response.status_code != 200:
+                error_details = _extract_error_details(response)
+                logger.error(
+                    f"LiteLLM lightweight health check failed: {response.status_code} - {error_details}"
+                )
+                raise Exception(f"LiteLLM proxy validation failed: {error_details}")
+
+            logger.info("LiteLLM lightweight health check passed")
+
+    except httpx.TimeoutException:
+        logger.error("LiteLLM lightweight health check timed out")
+        raise Exception("LiteLLM proxy request timed out")
+    except Exception as e:
+        logger.error(f"LiteLLM lightweight health check failed: {str(e)}")
+        raise
+
+
+async def _test_litellm_completion_with_tools(api_key: str, llm_model: str, endpoint: str) -> None:
+    """Test a chat completion with tool calling against the LiteLLM proxy."""
+    if not endpoint:
+        raise Exception("LiteLLM base URL is required")
+    try:
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {
+            "model": llm_model,
+            "messages": [{"role": "user", "content": "What tools do you have available?"}],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "get_weather",
+                        "description": "Get the current weather",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "location": {
+                                    "type": "string",
+                                    "description": "The city and state",
+                                }
+                            },
+                            "required": ["location"],
+                        },
+                    },
+                }
+            ],
+            "max_tokens": 50,
+        }
+
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                _litellm_url(endpoint, "chat/completions"),
+                headers=headers,
+                json=payload,
+                timeout=30.0,
+            )
+
+            if response.status_code != 200:
+                error_details = _extract_error_details(response)
+                logger.error(
+                    f"LiteLLM completion test failed: {response.status_code} - {error_details}"
+                )
+                raise Exception(f"LiteLLM proxy error: {error_details}")
+
+            logger.info("LiteLLM completion with tool calling test passed")
+
+    except httpx.TimeoutException:
+        logger.error("LiteLLM completion test timed out")
+        raise Exception("Request timed out")
+    except Exception as e:
+        logger.error(f"LiteLLM completion test failed: {str(e)}")
+        raise
+
+
+async def _test_litellm_embedding(api_key: str, embedding_model: str, endpoint: str) -> None:
+    """Test embedding generation against the LiteLLM proxy."""
+    if not endpoint:
+        raise Exception("LiteLLM base URL is required")
+    try:
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {"model": embedding_model, "input": "test embedding"}
+
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                _litellm_url(endpoint, "embeddings"),
+                headers=headers,
+                json=payload,
+                timeout=30.0,
+            )
+
+            if response.status_code != 200:
+                error_details = _extract_error_details(response)
+                logger.error(
+                    f"LiteLLM embedding test failed: {response.status_code} - {error_details}"
+                )
+                raise Exception(f"LiteLLM proxy error: {error_details}")
+
+            data = response.json()
+            if not data.get("data"):
+                raise Exception("No embedding data returned")
+
+            logger.info("LiteLLM embedding test passed")
+
+    except httpx.TimeoutException:
+        logger.error("LiteLLM embedding test timed out")
+        raise Exception("Request timed out")
+    except Exception as e:
+        logger.error(f"LiteLLM embedding test failed: {str(e)}")
         raise

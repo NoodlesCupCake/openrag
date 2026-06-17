@@ -983,6 +983,14 @@ class AppClients:
                     os.environ["OLLAMA_ENDPOINT"] = config.providers.ollama.endpoint
                     logger.debug("Loaded Ollama endpoint from config")
 
+                # Set LiteLLM proxy credentials (routed via litellm_proxy/ prefix)
+                if config.providers.litellm.api_key:
+                    os.environ["LITELLM_PROXY_API_KEY"] = config.providers.litellm.api_key
+                if config.providers.litellm.endpoint:
+                    os.environ["LITELLM_PROXY_API_BASE"] = config.providers.litellm.endpoint
+                if config.providers.litellm.api_key or config.providers.litellm.endpoint:
+                    logger.debug("Loaded LiteLLM proxy credentials from config")
+
                 # Determine model and provider for both probe and production client
                 model_name = config.knowledge.embedding_model or OPENAI_DEFAULT_EMBEDDING_MODEL
                 provider = config.knowledge.embedding_provider or "openai"

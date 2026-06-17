@@ -1,9 +1,15 @@
 import AnthropicLogo from "@/components/icons/anthropic-logo";
 import IBMLogo from "@/components/icons/ibm-logo";
+import LiteLLMLogo from "@/components/icons/litellm-logo";
 import OllamaLogo from "@/components/icons/ollama-logo";
 import OpenAILogo from "@/components/icons/openai-logo";
 
-export type ModelProvider = "openai" | "anthropic" | "ollama" | "watsonx";
+export type ModelProvider =
+  | "openai"
+  | "anthropic"
+  | "ollama"
+  | "watsonx"
+  | "litellm";
 
 // Full ordered list of providers for settings / cards
 export const ALL_PROVIDERS: ModelProvider[] = [
@@ -11,6 +17,7 @@ export const ALL_PROVIDERS: ModelProvider[] = [
   "ollama",
   "watsonx",
   "anthropic",
+  "litellm",
 ];
 
 // Preferred auto-select order for the LLM onboarding step
@@ -19,6 +26,7 @@ export const LLM_PROVIDER_ORDER: ModelProvider[] = [
   "openai",
   "watsonx",
   "ollama",
+  "litellm",
 ];
 
 // Preferred auto-select order for the embedding onboarding step
@@ -26,6 +34,7 @@ export const EMBEDDING_PROVIDER_ORDER: ModelProvider[] = [
   "openai",
   "watsonx",
   "ollama",
+  "litellm",
 ];
 
 // Providers unavailable in cloud (IBM) deployments
@@ -47,6 +56,8 @@ export function getModelLogo(modelValue: string, provider?: ModelProvider) {
     return <OllamaLogo className="w-4 h-4" />;
   } else if (provider === "watsonx") {
     return <IBMLogo className="w-4 h-4" />;
+  } else if (provider === "litellm") {
+    return <LiteLLMLogo className="w-4 h-4" />;
   }
 
   // Fallback to model name analysis
@@ -129,6 +140,13 @@ export function getFallbackModels(provider: ModelProvider) {
             label: "Slate 125M English Retriever",
           },
         ],
+      };
+    case "litellm":
+      // LiteLLM proxy models are free-text (entered by the user), so there is
+      // no preset list to fall back to.
+      return {
+        language: [],
+        embedding: [],
       };
     default:
       return {

@@ -37,6 +37,7 @@ from api.settings.models import (
     DoclingPresetResponse,
     IngestionDefaultsConfig,
     KnowledgeConfig,
+    LiteLLMProviderConfig,
     OllamaProviderConfig,
     OnboardingBody,
     OnboardingResponse,
@@ -211,6 +212,11 @@ async def get_settings(
                     endpoint=openrag_config.providers.ollama.endpoint or None,
                     configured=openrag_config.providers.ollama.configured,
                 ),
+                litellm=LiteLLMProviderConfig(
+                    has_api_key=bool(openrag_config.providers.litellm.api_key),
+                    endpoint=openrag_config.providers.litellm.endpoint or None,
+                    configured=openrag_config.providers.litellm.configured,
+                ),
             )
             if show_providers
             else None,
@@ -276,6 +282,8 @@ async def update_settings(
             "watsonx_endpoint",
             "watsonx_project_id",
             "ollama_endpoint",
+            "litellm_api_key",
+            "litellm_endpoint",
         ]
 
         should_validate = any(getattr(body, field) is not None for field in provider_fields)
@@ -610,11 +618,24 @@ async def update_settings(
             config_updated = True
             provider_updated = True
 
+        if body.litellm_api_key is not None and body.litellm_api_key.strip():
+            current_config.providers.litellm.api_key = body.litellm_api_key.strip()
+            current_config.providers.litellm.configured = True
+            config_updated = True
+            provider_updated = True
+
+        if body.litellm_endpoint is not None:
+            current_config.providers.litellm.endpoint = body.litellm_endpoint.strip()
+            current_config.providers.litellm.configured = True
+            config_updated = True
+            provider_updated = True
+
         if body.remove_ollama_config:
             other_providers_configured = (
                 current_config.providers.openai.configured
                 or current_config.providers.anthropic.configured
                 or current_config.providers.watsonx.configured
+                or current_config.providers.litellm.configured
             )
             if not other_providers_configured:
                 return JSONResponse(
@@ -649,6 +670,7 @@ async def update_settings(
                 current_config.providers.anthropic.configured
                 or current_config.providers.watsonx.configured
                 or current_config.providers.ollama.configured
+                or current_config.providers.litellm.configured
             )
             if not other_providers_configured:
                 return JSONResponse(
@@ -681,6 +703,7 @@ async def update_settings(
                 current_config.providers.openai.configured
                 or current_config.providers.watsonx.configured
                 or current_config.providers.ollama.configured
+                or current_config.providers.litellm.configured
             )
             if not other_providers_configured:
                 return JSONResponse(
@@ -704,6 +727,7 @@ async def update_settings(
                 current_config.providers.openai.configured
                 or current_config.providers.anthropic.configured
                 or current_config.providers.ollama.configured
+                or current_config.providers.litellm.configured
             )
             if not other_providers_configured:
                 return JSONResponse(
@@ -728,6 +752,40 @@ async def update_settings(
                 current_config.agent.llm_model = ""
             if current_config.knowledge.embedding_provider == "watsonx":
                 fb = _first_configured_embedding_provider(current_config, "watsonx")
+                current_config.knowledge.embedding_provider = fb
+                current_config.knowledge.embedding_model = ""
+            config_updated = True
+            provider_updated = True
+
+        if body.remove_litellm_config:
+            other_providers_configured = (
+                current_config.providers.openai.configured
+                or current_config.providers.anthropic.configured
+                or current_config.providers.watsonx.configured
+                or current_config.providers.ollama.configured
+            )
+            if not other_providers_configured:
+                return JSONResponse(
+                    {
+                        "error": "Cannot remove LiteLLM configuration: configure another model provider first."
+                    },
+                    status_code=400,
+                )
+            if not body.force_remove:
+                affected = await _affected_embedding_models(
+                    "litellm", session_manager, user, models_service
+                )
+                if affected:
+                    return _embedding_conflict_response("LiteLLM", "litellm", affected)
+            current_config.providers.litellm.api_key = ""
+            current_config.providers.litellm.endpoint = ""
+            current_config.providers.litellm.configured = False
+            if current_config.agent.llm_provider == "litellm":
+                fb = _first_configured_llm_provider(current_config, "litellm")
+                current_config.agent.llm_provider = fb
+                current_config.agent.llm_model = ""
+            if current_config.knowledge.embedding_provider == "litellm":
+                fb = _first_configured_embedding_provider(current_config, "litellm")
                 current_config.knowledge.embedding_provider = fb
                 current_config.knowledge.embedding_model = ""
             config_updated = True
@@ -903,6 +961,16 @@ async def onboarding(
             current_config.providers.ollama.configured = True
             config_updated = True
 
+        if body.litellm_api_key:
+            current_config.providers.litellm.api_key = body.litellm_api_key.strip()
+            current_config.providers.litellm.configured = True
+            config_updated = True
+
+        if body.litellm_endpoint:
+            current_config.providers.litellm.endpoint = body.litellm_endpoint.strip()
+            current_config.providers.litellm.configured = True
+            config_updated = True
+
         # Mark providers as configured if they were chosen during onboarding
         # Check LLM provider
         if body.llm_provider:
@@ -924,6 +992,9 @@ async def onboarding(
             elif llm_provider == "ollama" and current_config.providers.ollama.endpoint:
                 current_config.providers.ollama.configured = True
                 logger.info("Marked Ollama as configured (chosen as LLM provider)")
+            elif llm_provider == "litellm" and current_config.providers.litellm.endpoint:
+                current_config.providers.litellm.configured = True
+                logger.info("Marked LiteLLM as configured (chosen as LLM provider)")
 
         # Check embedding provider
         if body.embedding_provider:
@@ -942,6 +1013,9 @@ async def onboarding(
             elif embedding_provider == "ollama" and current_config.providers.ollama.endpoint:
                 current_config.providers.ollama.configured = True
                 logger.info("Marked Ollama as configured (chosen as embedding provider)")
+            elif embedding_provider == "litellm" and current_config.providers.litellm.endpoint:
+                current_config.providers.litellm.configured = True
+                logger.info("Marked LiteLLM as configured (chosen as embedding provider)")
 
         should_ingest_sample_data = INGEST_SAMPLE_DATA
         if should_ingest_sample_data:
