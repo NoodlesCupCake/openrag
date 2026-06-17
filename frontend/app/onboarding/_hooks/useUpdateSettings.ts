@@ -39,6 +39,8 @@ export function useUpdateSettings(
           updatedSettings.anthropic_api_key = config.apiKey;
         } else if (provider === "watsonx") {
           updatedSettings.watsonx_api_key = config.apiKey;
+        } else if (provider === "litellm") {
+          updatedSettings.litellm_api_key = config.apiKey;
         }
       }
 
@@ -48,6 +50,8 @@ export function useUpdateSettings(
           updatedSettings.watsonx_endpoint = config.endpoint;
         } else if (provider === "ollama") {
           updatedSettings.ollama_endpoint = config.endpoint;
+        } else if (provider === "litellm") {
+          updatedSettings.litellm_endpoint = config.endpoint;
         }
       }
 

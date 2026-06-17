@@ -21,6 +21,7 @@ import {
 import { useDoclingHealth } from "@/components/docling-health-banner";
 import AnthropicLogo from "@/components/icons/anthropic-logo";
 import IBMLogo from "@/components/icons/ibm-logo";
+import LiteLLMLogo from "@/components/icons/litellm-logo";
 import OllamaLogo from "@/components/icons/ollama-logo";
 import OpenAILogo from "@/components/icons/openai-logo";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { AnimatedProviderSteps } from "./animated-provider-steps";
 import { AnthropicOnboarding } from "./anthropic-onboarding";
 import { IBMOnboarding } from "./ibm-onboarding";
+import { LiteLLMOnboarding } from "./litellm-onboarding";
 import { OllamaOnboarding } from "./ollama-onboarding";
 import { OpenAIOnboarding } from "./openai-onboarding";
 import { TabTrigger } from "./tab-trigger";
@@ -122,6 +124,12 @@ const OnboardingCard = ({
       ) {
         setModelProvider("ollama");
         return;
+      } else if (
+        provider === "litellm" &&
+        currentSettings.providers.litellm?.endpoint
+      ) {
+        setModelProvider("litellm");
+        return;
       }
     }
   }, [currentSettings, isEmbedding, isCloudBrand]);
@@ -150,6 +158,8 @@ const OnboardingCard = ({
       return currentSettings.providers.watsonx?.configured === true;
     } else if (provider === "ollama") {
       return currentSettings.providers.ollama?.configured === true;
+    } else if (provider === "litellm") {
+      return currentSettings.providers.litellm?.configured === true;
     }
     return false;
   };
@@ -174,6 +184,8 @@ const OnboardingCard = ({
     watsonx_endpoint: "",
     watsonx_project_id: "",
     ollama_endpoint: "",
+    litellm_api_key: "",
+    litellm_endpoint: "",
   });
 
   const [currentStep, setCurrentStep] = useState<number | null>(
@@ -466,6 +478,13 @@ const OnboardingCard = ({
       }
     } else if (currentProvider === "ollama" && settings.ollama_endpoint) {
       onboardingData.ollama_endpoint = settings.ollama_endpoint;
+    } else if (currentProvider === "litellm") {
+      if (settings.litellm_api_key) {
+        onboardingData.litellm_api_key = settings.litellm_api_key;
+      }
+      if (settings.litellm_endpoint) {
+        onboardingData.litellm_endpoint = settings.litellm_endpoint;
+      }
     }
 
     trackButton({
@@ -660,6 +679,39 @@ const OnboardingCard = ({
                       </TabTrigger>
                     </TabsTrigger>
                   )}
+                  <TabsTrigger
+                    value="litellm"
+                    data-testid={`litellm-${isEmbedding ? "embedding" : "llm"}-tab`}
+                    className={cn(
+                      error &&
+                        modelProvider === "litellm" &&
+                        "data-[state=active]:border-destructive",
+                    )}
+                  >
+                    <TabTrigger
+                      selected={modelProvider === "litellm"}
+                      isLoading={isLoadingModels}
+                    >
+                      <div
+                        className={cn(
+                          "flex items-center justify-center gap-2 w-8 h-8 rounded-none border",
+                          modelProvider === "litellm"
+                            ? "bg-[#22C55E]"
+                            : "bg-muted",
+                        )}
+                      >
+                        <LiteLLMLogo
+                          className={cn(
+                            "w-4 h-4 shrink-0",
+                            modelProvider === "litellm"
+                              ? "text-white"
+                              : "text-muted-foreground",
+                          )}
+                        />
+                      </div>
+                      LiteLLM
+                    </TabTrigger>
+                  </TabsTrigger>
                 </TabsList>
                 {!isEmbedding && (
                   <TabsContent value="anthropic">
@@ -721,6 +773,19 @@ const OnboardingCard = ({
                     />
                   </TabsContent>
                 )}
+                <TabsContent value="litellm">
+                  <LiteLLMOnboarding
+                    setSettings={setSettings}
+                    setIsLoadingModels={setIsLoadingModels}
+                    isEmbedding={isEmbedding}
+                    existingEndpoint={
+                      currentSettings?.providers?.litellm?.endpoint
+                    }
+                    hasEnvApiKey={
+                      currentSettings?.providers?.litellm?.has_api_key === true
+                    }
+                  />
+                </TabsContent>
               </Tabs>
 
               <Tooltip>

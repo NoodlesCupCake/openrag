@@ -21,6 +21,8 @@ export interface OnboardingVariables {
   watsonx_endpoint?: string;
   watsonx_project_id?: string;
   ollama_endpoint?: string;
+  litellm_api_key?: string;
+  litellm_endpoint?: string;
 }
 
 interface OnboardingResponse {
